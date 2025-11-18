@@ -1,0 +1,60 @@
+﻿@model Promotion
+
+<div class="container">
+    <div class="row mb-3 align-items-center my-3">
+        <div class="col-md-6">
+            <h2 class="display-6">Create new Promotion</h2>
+        </div>
+    </div>
+
+    <div class="row my-3">
+        <div class="col-12">
+            <form method="post">
+
+                <!-- Code -->
+                <div class="mb-3">
+                    <label for="Code" class="form-label">Code</label>
+                    <input class="form-control" asp-for="Code" />
+                    <span class="text-danger" asp-validation-for="Code"></span>
+                </div>
+
+                <!-- Discount -->
+                <div class="mb-3">
+                    <label for="Discount" class="form-label">Discount</label>
+                    <input type="number" class="form-control" asp-for="Discount" />
+                    <span class="text-danger" asp-validation-for="Discount"></span>
+                </div>
+
+                <!-- ValidTo -->
+                <div class="mb-3">
+                    <label for="ValidTo" class="form-label">Valid To</label>
+                    <input type="datetime-local"
+                           class="form-control"
+                           asp-for="ValidTo"
+                           value="@Model.ValidTo.ToString("yyyy-MM-ddTHH:mm")" /> 
+                    <span class="text-danger" asp-validation-for="ValidTo"></span>
+                </div>
+
+                <!-- Product -->
+                <div class="mb-3">
+                    <label for="ProductId" class="form-label">Product</label>
+                    <select asp-for="ProductId" class="form-select">
+                        <option value="">-- Select Product --</option>
+                        @foreach (var item in ViewBag.products)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
+                    <span class="text-danger" asp-validation-for="ProductId"></span>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Submit</button>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

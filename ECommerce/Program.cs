@@ -1,6 +1,8 @@
 using ECommerce.Configurations;
+using ECommerce.Utitlies;
 using ECommerce.Utitlies.DBInitializer;
 using Microsoft.EntityFrameworkCore;
+using Stripe;
 
 namespace ECommerce
 {
@@ -20,8 +22,8 @@ namespace ECommerce
 
             builder.Services.RegisterConfig(connectionString);
             builder.Services.RegisterMapsterConfig();
-
-
+            builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection("Stripe"));
+            StripeConfiguration.ApiKey = builder.Configuration["Stripe:SecretKey"];
             var app = builder.Build();
 
 

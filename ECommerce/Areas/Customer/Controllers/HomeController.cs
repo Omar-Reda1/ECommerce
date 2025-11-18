@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Threading.Tasks;
 using ECommerce.Models;
 using ECommerce.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -21,16 +22,16 @@ namespace ECommerce.Areas.Customer.Controllers
         public IActionResult Index(FilterProductVM filterProductVM, int page = 1)
         {
             const decimal discount = 50;
-            var products = _context.Products/*.AsNoTracking()*/.Include(e=>e.Category).AsQueryable();
+            var products = _context.Products/*.AsNoTracking()*/.Include(e => e.Category).AsQueryable();
 
             // Add Filter 
-            if(filterProductVM.name is not null)
+            if (filterProductVM.name is not null)
             {
                 products = products.Where(e => e.Name.Contains(filterProductVM.name));
                 ViewBag.name = filterProductVM.name;
             }
 
-            if(filterProductVM.minPrice is not null)
+            if (filterProductVM.minPrice is not null)
             {
                 products = products.Where(e => e.Price - e.Price * e.Discount / 100 > filterProductVM.minPrice);
                 ViewBag.minPrice = filterProductVM.minPrice;
@@ -75,6 +76,26 @@ namespace ECommerce.Areas.Customer.Controllers
             products = products.Skip((page - 1) * 8).Take(8); // 0 .. 8
 
             return View(products.AsEnumerable());
+        }
+        [HttpGet]
+        public async Task<IActionResult> Item(int id, CancellationToken cancellationToken)
+        {
+            var product = await _context.Products.Include(e => e.Category).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (product == null)
+                return NotFound();
+
+            product.Traffic += 1;
+            _context.SaveChanges();
+
+            var relatedProducts =await _context.Products.Where(e => e.Name.Contains(product.Name) 
+            && e.Id != product.Id).OrderBy(e=>e.Traffic).Skip(0).Take(4).ToListAsync();
+
+
+            return View(new ProductWithRelatedVM
+            {
+                Product = product,
+                RelatedProducts = relatedProducts
+            });
         }
 
         public IActionResult Privacy()

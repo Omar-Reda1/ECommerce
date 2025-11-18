@@ -10,6 +10,7 @@
         public decimal Discount { get; set; }
         public int Quantity { get; set; }
         public double Rate { get; set; }
+        public long Traffic { get; set; }
         public string MainImg { get; set; } = string.Empty;
 
         public int CategoryId { get; set; }
