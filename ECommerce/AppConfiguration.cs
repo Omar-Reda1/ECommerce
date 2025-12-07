@@ -38,17 +38,13 @@ namespace ECommerce
 
             services.AddTransient<IEmailSender, EmailSender>();
 
-            services.AddScoped<IRepository<Category>, Repository<Category>>();
-            services.AddScoped<IRepository<Brand>, Repository<Brand>>();
-            services.AddScoped<IRepository<Product>, Repository<Product>>();
-            services.AddScoped<IRepository<ProductSubImage>, Repository<ProductSubImage>>();
+            services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
             services.AddScoped<IProductRepository, ProductRepository>();
             services.AddScoped<IProductColorRepository, ProductColorRepository>();
-            services.AddScoped<IRepository<ApplicationUserOTP>, Repository<ApplicationUserOTP>>();
-            services.AddScoped<IRepository<Cart>, Repository<Cart>>();
-            services.AddScoped<IRepository<Promotion>, Repository<Promotion>>();
 
             services.AddScoped<IDBInitializer, DBInitializer>();
+
         }
     }
 }

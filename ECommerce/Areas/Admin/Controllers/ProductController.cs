@@ -141,12 +141,12 @@ namespace ECommerce.Areas.Admin.Controllers
                     foreach (var item in subImgs)
                     {
                         // Save Img in wwwroot
-                        var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName); // 30291jsfd4-210klsdf32-4vsfksgs.png
+                        var fileName = Guid.NewGuid().ToString() + Path.GetExtension(item.FileName); // 30291jsfd4-210klsdf32-4vsfksgs.png
                         var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\product_images", fileName);
 
                         using (var stream = System.IO.File.Create(filePath))
                         {
-                            img.CopyTo(stream);
+                            item.CopyTo(stream);
                         }
 
                         await _productSubImageRepository.AddAsync(new()
@@ -159,19 +159,24 @@ namespace ECommerce.Areas.Admin.Controllers
                     await _productSubImageRepository.CommitAsync(cancellationToken);
                 }
 
-                if (colors.Any())
+                if (colors is not null && colors.Any())
                 {
-                    foreach (var item in colors)
+                    var distinctColors = colors.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    foreach (var color in distinctColors)
                     {
-                        await _productColorRepository.AddAsync(new()
+                        await _productColorRepository.AddAsync(new ProductColor
                         {
-                            Color = item,
                             ProductId = productCreated.Id,
-                        }, cancellationToken: cancellationToken);
+                            Color = color
+                        }, cancellationToken);
                     }
 
                     await _productColorRepository.CommitAsync(cancellationToken);
                 }
+
 
                 //Response.Cookies.Append("success-notification", "Add Product Successfully");
                 TempData["success-notification"] = "Add Product Successfully";
@@ -218,90 +223,93 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Edit(Product product, IFormFile? img, List<IFormFile>? subImgs, string[] colors, CancellationToken cancellationToken)
         {
-            var productInDb = await _productRepository.GetOneAsync(e => e.Id == product.Id, includes: [e => e.ProductColors], tracked: false, cancellationToken: cancellationToken);
+            // 1) هات المنتج من الداتا (Tracked)
+            var productInDb = await _productRepository.GetOneAsync(
+                e => e.Id == product.Id,
+                includes: [e => e.ProductColors, e => e.productSubImages],
+                tracked: true,
+                cancellationToken: cancellationToken);
+
             if (productInDb is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
-            if (img is not null)
+            // 2) حدّث البيانات الأساسية (بدون ما تمسح خصائص تانية)
+            productInDb.Name = product.Name;
+            productInDb.Description = product.Description;
+            productInDb.Price = product.Price;
+            productInDb.BrandId = product.BrandId;
+            productInDb.CategoryId = product.CategoryId;
+            productInDb.Discount = product.Discount;
+            productInDb.Quantity = product.Quantity;
+
+            // 3) Main Image
+            if (img is not null && img.Length > 0)
             {
-                if(img.Length > 0)
+                var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName);
+                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", fileName);
+
+                using (var stream = System.IO.File.Create(filePath))
                 {
-                    // Save Img in wwwroot
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(img.FileName); // 30291jsfd4-210klsdf32-4vsfksgs.png
-                    var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images", fileName);
-
-                    using (var stream = System.IO.File.Create(filePath))
-                    {
-                        img.CopyTo(stream);
-                    }
-
-                    // Remove old Img in wwwroot
-                    var oldPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images", productInDb.MainImg);
-                    if(System.IO.File.Exists(oldPath))
-                    {
-                        System.IO.File.Delete(oldPath);
-                    }
-
-                    // Save Img in db
-                    product.MainImg = fileName;
+                    await img.CopyToAsync(stream, cancellationToken);
                 }
-            }
-            else
-            {
-                product.MainImg = productInDb.MainImg;
+
+                // احذف القديم
+                var oldPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", productInDb.MainImg);
+                if (System.IO.File.Exists(oldPath))
+                    System.IO.File.Delete(oldPath);
+
+                // خزن الجديد
+                productInDb.MainImg = fileName;
             }
 
-            _productRepository.Update(product);
-            await _productRepository.CommitAsync(cancellationToken);
-
+            // 4) صور المنتج الفرعية (Add فقط)
             if (subImgs is not null && subImgs.Count > 0)
             {
-                product.productSubImages = new List<ProductSubImage>();
-
                 foreach (var item in subImgs)
                 {
-                    // Save Img in wwwroot
-                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(item.FileName); // 30291jsfd4-210klsdf32-4vsfksgs.png
-                    var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot\\images\\product_images", fileName);
+                    var fileName = Guid.NewGuid().ToString() + Path.GetExtension(item.FileName);
+                    var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", "product_images", fileName);
 
                     using (var stream = System.IO.File.Create(filePath))
                     {
-                        item.CopyTo(stream);
+                        await item.CopyToAsync(stream, cancellationToken);
                     }
 
-                    product.productSubImages.Add(new()
+                    productInDb.productSubImages.Add(new ProductSubImage
                     {
                         Img = fileName,
-                        ProductId = product.Id,
+                        ProductId = productInDb.Id
                     });
                 }
-
-                await _productSubImageRepository.CommitAsync(cancellationToken);
             }
 
-
+            // 5) ألوان المنتج
             if (colors.Any())
             {
+                // امسح القديم
                 _productColorRepository.RemoveRange(productInDb.ProductColors);
 
-                product.ProductColors = new List<ProductColor>();
-
-                foreach (var item in colors)
+                // ضيف الجديد
+                foreach (var color in colors)
                 {
-                    product.ProductColors.Add(new()
+                    productInDb.ProductColors.Add(new ProductColor
                     {
-                        Color = item,
-                        ProductId = product.Id,
+                        Color = color,
+                        ProductId = productInDb.Id
                     });
                 }
-
-                await _productColorRepository.CommitAsync(cancellationToken);
             }
+
+            // 6) احفظ كل حاجة مرة واحدة
+            await _productRepository.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Update Product Successfully";
 
             return RedirectToAction(nameof(Index));
         }
+
+
+
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
