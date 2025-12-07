@@ -38,6 +38,7 @@ namespace ECommerce
 
             services.AddTransient<IEmailSender, EmailSender>();
 
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
             services.AddScoped<IProductRepository, ProductRepository>();

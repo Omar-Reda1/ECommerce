@@ -15,27 +15,19 @@ namespace ECommerce.Areas.Admin.Controllers
 
     public class ProductController : Controller
     {
-        private readonly ApplicationDbContext _context;// = new();
-        private readonly IProductRepository _productRepository;
-        private readonly IRepository<Category> _categoryRepository;// = new();
-        private readonly IRepository<Brand> _brandRepository;// = new();
-        private readonly IRepository<ProductSubImage> _productSubImageRepository;// = new();
-        private readonly IProductColorRepository _productColorRepository;// = new();
+        
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ProductController(ApplicationDbContext context, IProductRepository productRepository, IRepository<Category> categoryRepository, IRepository<Brand> brandRepository, IRepository<ProductSubImage> productSubImageRepository, IProductColorRepository productColorRepository)
+        public ProductController(IUnitOfWork unitOfWork )
         {
-            _context = context;
-            _productRepository = productRepository;
-            _categoryRepository = categoryRepository;
-            _brandRepository = brandRepository;
-            _productSubImageRepository = productSubImageRepository;
-            _productColorRepository = productColorRepository;
+           
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<IActionResult> Index(FilterProductVM filterProductVM, CancellationToken cancellationToken, int page = 1)
         {
             const decimal discount = 50;
-            var products = await _productRepository.GetAsync(includes: [e => e.Category, e => e.Brand], tracked: false, cancellationToken: cancellationToken);
+            var products = await _unitOfWork.ProductRepository.GetAsync(includes: [e => e.Category, e => e.Brand], tracked: false, cancellationToken: cancellationToken);
 
             #region Filter Product
             // Add Filter 
@@ -76,12 +68,12 @@ namespace ECommerce.Areas.Admin.Controllers
             }
 
             // Categories
-            var categories = await _categoryRepository.GetAsync(cancellationToken: cancellationToken);
+            var categories = await _unitOfWork.CategoryRepository.GetAsync(cancellationToken: cancellationToken);
             //ViewData["categories"] = categories.AsEnumerable();
             ViewBag.categories = categories.AsEnumerable();
 
             // Brands
-            var brands = await _brandRepository.GetAsync(cancellationToken: cancellationToken);
+            var brands = await _unitOfWork.BrandRepository.GetAsync(cancellationToken: cancellationToken);
             ViewData["brands"] = brands.AsEnumerable();
             #endregion
 
@@ -99,9 +91,9 @@ namespace ECommerce.Areas.Admin.Controllers
         public async Task<IActionResult> Create(CancellationToken cancellationToken)
         {
             // Categories
-            var categories = await _categoryRepository.GetAsync(cancellationToken: cancellationToken);
+            var categories = await _unitOfWork.CategoryRepository.GetAsync(cancellationToken: cancellationToken);
             // Brands
-            var brands = await _brandRepository.GetAsync(cancellationToken: cancellationToken);
+            var brands = await _unitOfWork.BrandRepository.GetAsync(cancellationToken: cancellationToken);
 
             return View(new ProductVM
             {
@@ -113,7 +105,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(Product product, IFormFile img, List<IFormFile>? subImgs, string[] colors, CancellationToken cancellationToken)
         {
-            var transaction = _context.Database.BeginTransaction();
+            var transaction = _unitOfWork.BeginTrans();
 
             try
             {
@@ -133,8 +125,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 }
 
                 // Save product in db
-                var productCreated =  await _productRepository.AddAsync(product, cancellationToken: cancellationToken);
-                await _productRepository.CommitAsync(cancellationToken);
+                var productCreated =  await _unitOfWork.ProductRepository.AddAsync(product, cancellationToken: cancellationToken);
+                await _unitOfWork.ProductRepository.CommitAsync(cancellationToken);
 
                 if (subImgs is not null && subImgs.Count > 0)
                 {
@@ -149,14 +141,14 @@ namespace ECommerce.Areas.Admin.Controllers
                             item.CopyTo(stream);
                         }
 
-                        await _productSubImageRepository.AddAsync(new()
+                        await _unitOfWork.ProductSubImageRepository.AddAsync(new()
                         {
                             Img = fileName,
                             ProductId = productCreated.Id,
                         }, cancellationToken: cancellationToken);
                     }
 
-                    await _productSubImageRepository.CommitAsync(cancellationToken);
+                    await _unitOfWork.ProductSubImageRepository.CommitAsync(cancellationToken);
                 }
 
                 if (colors is not null && colors.Any())
@@ -167,15 +159,15 @@ namespace ECommerce.Areas.Admin.Controllers
 
                     foreach (var color in distinctColors)
                     {
-                        await _productColorRepository.AddAsync(new ProductColor
+                        await _unitOfWork.ProductColorRepository.AddAsync(new ProductColor
                         {
                             ProductId = productCreated.Id,
                             Color = color
                         }, cancellationToken);
                     }
 
-                    await _productColorRepository.CommitAsync(cancellationToken);
-                }
+                    await _unitOfWork.ProductColorRepository.CommitAsync(cancellationToken);
+                } 
 
 
                 //Response.Cookies.Append("success-notification", "Add Product Successfully");
@@ -201,15 +193,15 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
         {
-            var product = await _productRepository.GetOneAsync(e => e.Id == id, includes: [e => e.productSubImages, e => e.ProductColors], tracked: false, cancellationToken: cancellationToken);
+            var product = await _unitOfWork.ProductRepository.GetOneAsync(e => e.Id == id, includes: [e => e.productSubImages, e => e.ProductColors], tracked: false, cancellationToken: cancellationToken);
 
             if (product is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
             // Categories
-            var categories = await _categoryRepository.GetAsync(cancellationToken: cancellationToken);
+            var categories = await _unitOfWork.CategoryRepository.GetAsync(cancellationToken: cancellationToken);
             // Brands
-            var brands = await _brandRepository.GetAsync(cancellationToken: cancellationToken);
+            var brands = await _unitOfWork.BrandRepository.GetAsync(cancellationToken: cancellationToken);
 
             return View(new ProductVM
             {
@@ -224,7 +216,7 @@ namespace ECommerce.Areas.Admin.Controllers
         public async Task<IActionResult> Edit(Product product, IFormFile? img, List<IFormFile>? subImgs, string[] colors, CancellationToken cancellationToken)
         {
             // 1) هات المنتج من الداتا (Tracked)
-            var productInDb = await _productRepository.GetOneAsync(
+            var productInDb = await _unitOfWork.ProductRepository.GetOneAsync(
                 e => e.Id == product.Id,
                 includes: [e => e.ProductColors, e => e.productSubImages],
                 tracked: true,
@@ -287,7 +279,7 @@ namespace ECommerce.Areas.Admin.Controllers
             if (colors.Any())
             {
                 // امسح القديم
-                _productColorRepository.RemoveRange(productInDb.ProductColors);
+                _unitOfWork.ProductColorRepository.RemoveRange(productInDb.ProductColors);
 
                 // ضيف الجديد
                 foreach (var color in colors)
@@ -301,7 +293,7 @@ namespace ECommerce.Areas.Admin.Controllers
             }
 
             // 6) احفظ كل حاجة مرة واحدة
-            await _productRepository.CommitAsync(cancellationToken);
+            await _unitOfWork.ProductRepository.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Update Product Successfully";
 
@@ -313,7 +305,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var product = await _productRepository.GetOneAsync(e => e.Id == id, includes: [e => e.productSubImages, e => e.ProductColors], tracked: false, cancellationToken: cancellationToken);
+            var product = await _unitOfWork.ProductRepository.GetOneAsync(e => e.Id == id, includes: [e => e.productSubImages, e => e.ProductColors], tracked: false, cancellationToken: cancellationToken);
 
             if (product is null)
                 return RedirectToAction("NotFoundPage", "Home");
@@ -335,8 +327,8 @@ namespace ECommerce.Areas.Admin.Controllers
             }
 
 
-            _productRepository.Delete(product);
-            await _productRepository.CommitAsync(cancellationToken);
+            _unitOfWork.ProductRepository.Delete(product);
+            await _unitOfWork.ProductRepository.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Delete Product Successfully";
 
@@ -345,7 +337,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> DeleteSubImg(int productId, string Img, CancellationToken cancellationToken)
         {
-            var productSubImgInDb = await _productSubImageRepository.GetOneAsync(e => e.ProductId == productId && e.Img == Img);
+            var productSubImgInDb = await _unitOfWork.ProductSubImageRepository.GetOneAsync(e => e.ProductId == productId && e.Img == Img);
 
             if(productSubImgInDb is null)
                 return RedirectToAction("NotFoundPage", "Home");
@@ -357,8 +349,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 System.IO.File.Delete(oldPath);
             }
 
-            _productSubImageRepository.Delete(productSubImgInDb);
-            await _productSubImageRepository.CommitAsync(cancellationToken);
+            _unitOfWork.ProductSubImageRepository.Delete(productSubImgInDb);
+            await _unitOfWork.ProductSubImageRepository.CommitAsync(cancellationToken);
 
             return RedirectToAction(nameof(Edit), new { id = productId });
         }

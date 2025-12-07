@@ -16,26 +16,23 @@ namespace ECommerce.Areas.Admin.Controllers
 
     public class PromotionController : Controller
     {
-        //ApplicationDbContext _context = new();
-        private readonly IRepository<Promotion> _promotionRepository;// = new();
-        private readonly IProductRepository _productRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public PromotionController(IRepository<Promotion> promotionRepository,IProductRepository productRepository)
+        public PromotionController(IUnitOfWork unitOfWork)
         {
-            _promotionRepository = promotionRepository;
-            _productRepository = productRepository;
+             _unitOfWork = unitOfWork;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var promotions = await _promotionRepository.GetAsync(includes: [e=>e.Product],tracked: false, cancellationToken: cancellationToken);
+            var promotions = await _unitOfWork.PromotionRepository.GetAsync(includes: [e=>e.Product],tracked: false, cancellationToken: cancellationToken);
             return View(promotions);
         }
 
         [HttpGet]
         public async Task<IActionResult> Create()
         {
-            ViewBag.products = await _productRepository.GetAsync(tracked: false);
+            ViewBag.products = await _unitOfWork.ProductRepository.GetAsync(tracked: false);
             return View(new Promotion());
         }
 
@@ -44,11 +41,11 @@ namespace ECommerce.Areas.Admin.Controllers
         {
             if (!ModelState.IsValid)
             {
-             ViewBag.products = await _productRepository.GetAsync(tracked: false);
+             ViewBag.products = await _unitOfWork.ProductRepository.GetAsync(tracked: false);
                 return View(promotion);
             }       
-            await _promotionRepository.AddAsync(promotion, cancellationToken);
-            await _promotionRepository.CommitAsync(cancellationToken);
+            await _unitOfWork.PromotionRepository.AddAsync(promotion, cancellationToken);
+            await _unitOfWork.PromotionRepository.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Add promotion Successfully";
 
@@ -59,12 +56,12 @@ namespace ECommerce.Areas.Admin.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            var promotion = await _promotionRepository.GetOneAsync(e => e.Id == id);
+            var promotion = await _unitOfWork.PromotionRepository.GetOneAsync(e => e.Id == id);
 
             if (promotion is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
-            ViewBag.products = await _productRepository.GetAsync();
+            ViewBag.products = await _unitOfWork.ProductRepository.GetAsync();
 
             return View(promotion);
         }
@@ -74,15 +71,15 @@ namespace ECommerce.Areas.Admin.Controllers
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.products = await _productRepository.GetAsync();
+                ViewBag.products = await _unitOfWork.ProductRepository.GetAsync();
 
                 ModelState.AddModelError(string.Empty, "Please fix validation errors");
 
                 return View(promotion);
             }
 
-            _promotionRepository.Update(promotion);
-            await _promotionRepository.CommitAsync();
+            _unitOfWork.PromotionRepository.Update(promotion);
+            await _unitOfWork.PromotionRepository.CommitAsync();
             TempData["success-notification"] = "Update promotion Successfully";
             return RedirectToAction(nameof(Index));
         }
@@ -90,7 +87,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var promotion = await _promotionRepository.GetOneAsync(
+            var promotion = await _unitOfWork.PromotionRepository.GetOneAsync(
                 e => e.Id == id,
                 cancellationToken: cancellationToken
             );
@@ -98,8 +95,8 @@ namespace ECommerce.Areas.Admin.Controllers
             if (promotion is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
-            _promotionRepository.Delete(promotion);
-            await _promotionRepository.CommitAsync(cancellationToken);
+            _unitOfWork.PromotionRepository.Delete(promotion);
+            await _unitOfWork.PromotionRepository.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "deleted Promotion successfully";
 

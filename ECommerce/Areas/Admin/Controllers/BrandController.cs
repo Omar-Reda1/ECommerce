@@ -15,17 +15,19 @@ namespace ECommerce.Areas.Admin.Controllers
 
     public class BrandController : Controller
     {
-        //ApplicationDbContext _context = new();
-        private readonly IRepository<Brand> _brandRepository;// = new();
+        private readonly IUnitOfWork _unitOfWork;
 
-        public BrandController(IRepository<Brand> brandRepository)
+        //ApplicationDbContext _context = new();
+        // private readonly IRepository<Brand> _unitOfWork.BrandRepository;// = new();
+
+        public BrandController(IUnitOfWork unitOfWork)
         {
-            _brandRepository = brandRepository;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var brands = await _brandRepository.GetAsync(tracked: false, cancellationToken: cancellationToken);
+            var brands = await _unitOfWork.BrandRepository.GetAsync(tracked: false, cancellationToken: cancellationToken);
 
             // Add Filter
 
@@ -77,8 +79,8 @@ namespace ECommerce.Areas.Admin.Controllers
             }
 
             // Save brand in db
-            await _brandRepository.AddAsync(brand, cancellationToken);
-            await _brandRepository.CommitAsync(cancellationToken);
+            await _unitOfWork.BrandRepository.AddAsync(brand, cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             //Response.Cookies.Append("success-notification", "Add Brand Successfully");
             TempData["success-notification"] = "Add Brand Successfully";
@@ -91,7 +93,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
         {
-            var brand = await _brandRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
+            var brand = await _unitOfWork.BrandRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
 
             if (brand is null)
                 return RedirectToAction("NotFoundPage", "Home");
@@ -116,7 +118,7 @@ namespace ECommerce.Areas.Admin.Controllers
                 return View(updateBrandVM);
             }
 
-            var brandInDb = await _brandRepository.GetOneAsync(e => e.Id == updateBrandVM.Id, tracked: false);
+            var brandInDb = await _unitOfWork.BrandRepository.GetOneAsync(e => e.Id == updateBrandVM.Id, tracked: false);
             if(brandInDb is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
@@ -159,8 +161,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 brand.Img = brandInDb.Img;
             }
 
-            _brandRepository.Update(brand);
-            await _brandRepository.CommitAsync(cancellationToken);
+            _unitOfWork.BrandRepository.Update(brand);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Update Brand Successfully";
 
@@ -169,7 +171,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var brand = await _brandRepository.GetOneAsync(e => e.Id == id);
+            var brand = await _unitOfWork.BrandRepository.GetOneAsync(e => e.Id == id);
 
             if (brand is null)
                 return RedirectToAction("NotFoundPage", "Home");
@@ -181,8 +183,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 System.IO.File.Delete(oldPath);
             }
 
-            _brandRepository.Delete(brand);
-            await _brandRepository.CommitAsync(cancellationToken);
+            _unitOfWork.BrandRepository.Delete(brand);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Delete Brand Successfully";
 

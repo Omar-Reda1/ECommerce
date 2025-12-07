@@ -12,18 +12,16 @@ namespace ECommerce.Areas.Admin.Controllers
 
     public class CategoryController : Controller
     {
-        //ApplicationDbContext _context = new();
-        //Repository<Category> _categoryRepository = new();
-        private readonly IRepository<Category> _categoryRepository;// = new Repository<Category>();
+        private readonly IUnitOfWork _unitOfWork;
 
-        public CategoryController(IRepository<Category> categoryRepository)
+        public CategoryController(IUnitOfWork unitOfWork)
         {
-            _categoryRepository = categoryRepository;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var categories = await _categoryRepository.GetAsync(tracked: false, cancellationToken: cancellationToken);
+            var categories = await _unitOfWork.CategoryRepository.GetAsync(tracked: false, cancellationToken: cancellationToken);
 
             // Add Filter
 
@@ -44,8 +42,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 return View(category);
             }
 
-            await _categoryRepository.AddAsync(category, cancellationToken);
-            await _categoryRepository.CommitAsync(cancellationToken);
+            await _unitOfWork.CategoryRepository.AddAsync(category, cancellationToken);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             //return View(nameof(Index));
             TempData["success-notification"] = "Add Category Successfully";
@@ -57,7 +55,7 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
         {
-            var category = await _categoryRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
+            var category = await _unitOfWork.CategoryRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
 
             if (category is null)
                 return RedirectToAction("NotFoundPage", "Home");
@@ -75,8 +73,8 @@ namespace ECommerce.Areas.Admin.Controllers
                 return View(category);
             }
 
-            _categoryRepository.Update(category);
-            await _categoryRepository.CommitAsync(cancellationToken);
+            _unitOfWork.CategoryRepository.Update(category);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Update Category Successfully";
 
@@ -86,13 +84,13 @@ namespace ECommerce.Areas.Admin.Controllers
         [Authorize(Roles = $"{SD.SUPER_ADMIN_ROLE},{SD.ADMIN_ROLE}")]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var category = await _categoryRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
+            var category = await _unitOfWork.CategoryRepository.GetOneAsync(e => e.Id == id, cancellationToken: cancellationToken);
 
             if (category is null)
                 return RedirectToAction("NotFoundPage", "Home");
 
-            _categoryRepository.Delete(category);
-            await _categoryRepository.CommitAsync(cancellationToken);
+            _unitOfWork.CategoryRepository.Delete(category);
+            await _unitOfWork.CommitAsync(cancellationToken);
 
             TempData["success-notification"] = "Delete Category Successfully";
 
